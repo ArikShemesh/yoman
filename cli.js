@@ -269,6 +269,56 @@ async function cmdNag() {
   }
 }
 
+async function cmdHook() {
+  const fs = require('fs');
+  const path = require('path');
+  const { execFileSync } = require('child_process');
+  const cwd = process.cwd();
+
+  const MARKER = '# yoman-nag';
+  const CALL_LINE = 'yoman nag 2>/dev/null || true';
+
+  let hooksPath = '';
+  try {
+    hooksPath = execFileSync('git', ['config', 'core.hooksPath'], { cwd, encoding: 'utf8' }).trim();
+  } catch (err) {
+    // exit 1 = unset; we manage .git/hooks ourselves
+  }
+
+  if (hooksPath) {
+    console.log(`core.hooksPath is set (${hooksPath}) - another tool manages hooks in this repo.`);
+    console.log('yoman will not modify a managed hooks directory.');
+    console.log('Add these two lines to that post-commit hook yourself:');
+    console.log(`  ${MARKER}`);
+    console.log(`  ${CALL_LINE}`);
+    return;
+  }
+
+  const gitDir = execFileSync('git', ['rev-parse', '--git-dir'], { cwd, encoding: 'utf8' }).trim();
+  const hookFile = path.resolve(cwd, gitDir, 'hooks', 'post-commit');
+
+  if (fs.existsSync(hookFile)) {
+    const content = fs.readFileSync(hookFile, 'utf8');
+    if (content.includes(MARKER)) {
+      console.log('yoman nag hook already installed.');
+      return;
+    }
+    const updated = content.replace(/\n*$/, '\n') + `\n${MARKER}\n${CALL_LINE}\n`;
+    fs.writeFileSync(hookFile, updated);
+    console.log(`appended yoman nag to existing post-commit hook: ${hookFile}`);
+  } else {
+    fs.mkdirSync(path.dirname(hookFile), { recursive: true });
+    fs.writeFileSync(hookFile, `#!/bin/sh\n\n${MARKER}\n${CALL_LINE}\n`);
+    console.log(`created post-commit hook: ${hookFile}`);
+  }
+
+  try {
+    fs.chmodSync(hookFile, 0o755);
+  } catch (err) {
+    // best-effort; git-bash on Windows executes hooks regardless
+  }
+}
+
 async function main() {
   const [, , sub] = process.argv;
 
@@ -276,6 +326,7 @@ async function main() {
   if (sub === 'retry') return cmdRetry();
   if (sub === 'status') return cmdStatus();
   if (sub === 'nag') return cmdNag();
+  if (sub === 'hook') return cmdHook();
   if (sub && sub !== 'run') {
     console.error(`yoman: unknown command "${sub}"`);
     process.exitCode = 1;

@@ -22,6 +22,16 @@ GEMINI_API_KEY=your-key-here
 
 `.env` is gitignored - never committed.
 
+## Global command
+
+Run once inside the cloned yoman folder:
+
+```
+npm link
+```
+
+This puts a `yoman` command on your PATH, so every command below is just `yoman`, `yoman init`, `yoman status`, etc.
+
 ## Usage
 
 Run these from inside the git repo you want to journal (not from the yoman folder itself, unless you're journaling yoman's own history):
@@ -51,7 +61,17 @@ node /path/to/yoman/cli.js retry
 
 This flushes everything queued in `.yoman/pending.json`.
 
-Tip: alias `node /path/to/yoman/cli.js` to `yoman` in your shell profile for convenience - v0.1 has no npm-global install yet.
+## Nag hook
+
+Forgetting to journal is the default failure mode. Install a reminder per repo:
+
+```
+yoman hook
+```
+
+This adds a `post-commit` hook that prints one line once you have `nagThreshold` (default 5) unjournaled commits - and stays silent otherwise. It never blocks or breaks a commit: any yoman error is swallowed. If your repo manages hooks via `core.hooksPath` (husky etc.), yoman refuses to touch the managed directory and prints the line to add manually.
+
+`yoman status` shows where you stand any time: model, unjournaled commits, pending queue.
 
 ## What gets sent to the LLM, and what doesn't
 
@@ -69,7 +89,8 @@ Tip: alias `node /path/to/yoman/cli.js` to `yoman` in your shell profile for con
   "model": "gemini-flash-latest",
   "logFile": "DEVELOPMENT_LOG.md",
   "minWhyWords": 15,
-  "diffCharLimit": 20000
+  "diffCharLimit": 20000,
+  "nagThreshold": 5
 }
 ```
 
@@ -90,7 +111,7 @@ Core flow + failure recovery only. Deliberately **not** included yet:
 ## Project layout
 
 ```
-cli.js              entry point, command dispatch (init / run / retry)
+cli.js              entry point, command dispatch (init / run / retry / status / hook)
 src/
   config.js          .yoman/config.json load/validate + .env key
   state.js            .yoman/state.json (lastSha) read/write
