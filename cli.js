@@ -75,20 +75,39 @@ async function processPendingItem(item, cfg, cwd) {
   state.writeState({ lastSha: to }, cwd);
 }
 
-// Best-effort: try to clear any older queued items after a successful run.
-// Failures here are swallowed (not re-reported) — they stay queued for `yoman retry`.
-async function autoFlushPending(cfg, cwd) {
+// Flush the pending queue: journal each queued item, dropping items whose
+// range was already journaled (item.to is an ancestor of current lastSha).
+// Stale items happen when a run covering the same commits succeeded after
+// the item was queued; processing them would duplicate log entries and
+// regress state.lastSha.
+async function flushPending(cfg, cwd) {
   const pending = require('./src/pending');
-  const remaining = pending.loadPending(cwd);
-  for (const item of remaining) {
+  const git = require('./src/git');
+  const state = require('./src/state');
+
+  const items = pending.loadPending(cwd);
+  const result = { total: items.length, recovered: 0, dropped: 0, failed: 0 };
+
+  for (const item of items) {
+    const st = state.loadState(cwd);
+    if (git.isAncestor(item.shaRange.to, st.lastSha, cwd)) {
+      pending.removePending(item.timestamp, cwd);
+      result.dropped++;
+      console.log(`dropped stale pending entry (commits already journaled): ${item.title}`);
+      continue;
+    }
     try {
       await processPendingItem(item, cfg, cwd);
       pending.removePending(item.timestamp, cwd);
-      console.log(`(auto-flush) recovered pending entry: ${item.title}`);
+      result.recovered++;
+      console.log(`recovered: ${item.title}`);
     } catch (err) {
-      // leave queued; yoman retry will report the failure explicitly
+      result.failed++;
+      console.error(`yoman: still failing for "${item.title}": ${err.message}`);
     }
   }
+
+  return result;
 }
 
 async function cmdRun() {
@@ -101,6 +120,23 @@ async function cmdRun() {
 
   const cwd = process.cwd();
   const cfg = config.loadConfig(cwd);
+
+  // Flush leftovers from failed runs BEFORE computing the new range.
+  // Otherwise the new range overlaps the queued one and the same commits
+  // get journaled twice with state.lastSha regressing afterward.
+  if (pending.loadPending(cwd).length > 0) {
+    console.log('pending entries from a failed run found - recovering them first...');
+    const flush = await flushPending(cfg, cwd);
+    if (flush.failed > 0) {
+      console.error(
+        'yoman: pending entries are still failing - a new run now would journal the same commits twice.'
+      );
+      console.error('fix the problem above (model name / quota / network), then run `yoman retry`.');
+      process.exitCode = 1;
+      return;
+    }
+  }
+
   const st = state.loadState(cwd);
   const head = git.currentHead(cwd);
 
@@ -136,7 +172,7 @@ async function cmdRun() {
   const wordCount = (s) => s.trim().split(/\s+/).filter(Boolean).length;
   if (wordCount(why) < cfg.minWhyWords) {
     console.log(
-      `That's pretty thin (aim for ${cfg.minWhyWords}+ words — more context makes a better entry). One more try:`
+      `That's pretty thin (aim for ${cfg.minWhyWords}+ words - more context makes a better entry). One more try:`
     );
     why = await askWhy('Why did you make this change?:');
   }
@@ -155,11 +191,9 @@ async function cmdRun() {
     console.log(`entry added to ${cfg.logFile}.`);
   } catch (err) {
     console.error(`yoman: ${err.message}`);
-    console.error('your input is saved — run `yoman retry` later.');
-    return;
+    console.error('your input is saved - run `yoman retry` later.');
+    process.exitCode = 1;
   }
-
-  await autoFlushPending(cfg, cwd);
 }
 
 async function cmdRetry() {
@@ -168,26 +202,16 @@ async function cmdRetry() {
   const cwd = process.cwd();
   const cfg = config.loadConfig(cwd);
 
-  const items = pending.loadPending(cwd);
-  if (items.length === 0) {
+  if (pending.loadPending(cwd).length === 0) {
     console.log('nothing pending.');
     return;
   }
 
-  let recovered = 0;
-  for (const item of items) {
-    try {
-      await processPendingItem(item, cfg, cwd);
-      pending.removePending(item.timestamp, cwd);
-      recovered++;
-      console.log(`recovered: ${item.title}`);
-    } catch (err) {
-      console.error(`yoman: still failing for "${item.title}": ${err.message}`);
-    }
-  }
-
-  const remaining = pending.loadPending(cwd);
-  console.log(`${recovered}/${items.length} recovered, ${remaining.length} still pending.`);
+  const result = await flushPending(cfg, cwd);
+  console.log(
+    `${result.recovered}/${result.total} recovered, ${result.dropped} dropped as stale, ${result.failed} still pending.`
+  );
+  if (result.failed > 0) process.exitCode = 1;
 }
 
 async function main() {

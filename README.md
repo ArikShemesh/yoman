@@ -1,0 +1,103 @@
+# yoman
+
+Local-first CLI that generates engineering log entries (`DEVELOPMENT_LOG.md`) from git history + your own stated intent, via the Gemini API.
+
+## Why
+
+Every existing "AI changelog" tool infers narrative from the diff alone - which means it hallucinates rationale. A diff shows *what* changed, never *why*. yoman fixes this by capturing your reasoning verbatim at milestone time, the one piece of information that was never in the diff to begin with. The diff is only used as supporting evidence.
+
+## Install
+
+```
+git clone https://github.com/ArikShemesh/yoman.git
+cd yoman
+npm install
+```
+
+Create a `.env` file next to `cli.js` with your Gemini API key:
+
+```
+GEMINI_API_KEY=your-key-here
+```
+
+`.env` is gitignored - never committed.
+
+## Usage
+
+Run these from inside the git repo you want to journal (not from the yoman folder itself, unless you're journaling yoman's own history):
+
+```
+node /path/to/yoman/cli.js init
+```
+
+Creates `.yoman/config.json` and `.yoman/state.json` in the current repo, and `DEVELOPMENT_LOG.md` if it doesn't exist yet. Safe to re-run - refuses to overwrite and prints the current state instead.
+
+```
+node /path/to/yoman/cli.js
+```
+
+The main command. Run it after finishing a milestone (one commit or several):
+
+1. Shows the commits since the last journal entry.
+2. Asks you to pick a title (derived from commit messages) or type your own.
+3. Asks **why** you made the change - free text, mandatory. Under ~15 words, it asks once more for more context, then accepts whatever you give it.
+4. Sends your stated intent + the commit messages + a secret-filtered diff to Gemini, and prepends a new entry to `DEVELOPMENT_LOG.md` (newest entry first).
+
+If the API call fails (bad model name, rate limit, network), your title/why/commit-range is saved to `.yoman/pending.json` - nothing is lost. Fix whatever broke and run:
+
+```
+node /path/to/yoman/cli.js retry
+```
+
+This flushes everything queued in `.yoman/pending.json`.
+
+Tip: alias `node /path/to/yoman/cli.js` to `yoman` in your shell profile for convenience - v0.1 has no npm-global install yet.
+
+## What gets sent to the LLM, and what doesn't
+
+- Sent: commit subjects, a filtered diff, your stated intent, today's real date.
+- Never sent: anything matching `.env`, `.env.*`, `*.pem`, `*.key`, `*credentials*`, `*secret*`, lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`), the `.yoman/` directory, or the log file itself.
+- The prompt explicitly instructs the model that your stated intent is the *only* source of truth for motivation - the diff is evidence of *what* changed, never *why*. If no rationale was stated, the entry says "Rationale not recorded" instead of guessing.
+- The "Stated intent" line in every log entry is your verbatim text, assembled by the code - never something the model is trusted to reproduce or paraphrase.
+
+## Config
+
+`.yoman/config.json` (created by `init`, per-repo):
+
+```json
+{
+  "model": "gemini-flash-latest",
+  "logFile": "DEVELOPMENT_LOG.md",
+  "minWhyWords": 15,
+  "diffCharLimit": 20000
+}
+```
+
+Edit freely - e.g. swap `model` if Gemini retires/renames one (this happens; the tool maps 404s to a clear "update your config" message instead of a stack trace).
+
+`.yoman/state.json` tracks `lastSha` - the last commit journaled. Commit both `.yoman/` and your log file to your repo so state travels with it.
+
+## v0.1 scope
+
+Core flow + failure recovery only. Deliberately **not** included yet:
+
+- No git hooks / auto-trigger (manual `yoman` run only)
+- No `yoman status` command
+- No npm package / global install
+- No other LLM providers (Gemini only)
+- No log splitting or cross-entry narrative continuity
+
+## Project layout
+
+```
+cli.js              entry point, command dispatch (init / run / retry)
+src/
+  config.js          .yoman/config.json load/validate + .env key
+  state.js            .yoman/state.json (lastSha) read/write
+  git.js               commit list, filtered diff, secret-path exclusion
+  titles.js            local (non-AI) title candidates from commit subjects
+  prompt.js            hallucination-guarded prompt construction
+  llm.js               Gemini API call + friendly error mapping
+  log.js                prepend entry to DEVELOPMENT_LOG.md with SHA-range anchor
+  pending.js            save-before-call queue (.yoman/pending.json)
+```

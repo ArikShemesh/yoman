@@ -21,6 +21,16 @@ function currentHead(cwd = process.cwd()) {
   return git(['rev-parse', 'HEAD'], cwd).trim();
 }
 
+// true if maybeAncestor is an ancestor of sha (or the same commit)
+function isAncestor(maybeAncestor, sha, cwd = process.cwd()) {
+  try {
+    git(['merge-base', '--is-ancestor', maybeAncestor, sha], cwd);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
 function commitCount(fromSha, toSha, cwd = process.cwd()) {
   const out = git(['rev-list', `${fromSha}..${toSha}`], cwd).trim();
   return out ? out.split('\n').length : 0;
@@ -54,6 +64,7 @@ function filteredDiff(fromSha, toSha, charLimit, cwd = process.cwd(), logFile) {
 
 module.exports = {
   currentHead,
+  isAncestor,
   commitCount,
   commitSubjects,
   commitOneliners,

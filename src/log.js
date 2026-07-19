@@ -7,7 +7,7 @@ function prependEntry(
 ) {
   const file = path.isAbsolute(logFile) ? logFile : path.join(cwd, logFile);
   const anchor = `<!-- yoman: ${fromSha}..${toSha} | ${isoDate} -->`;
-  const entryMarkdown = `## ${isoDate} — ${title}\n**Stated intent:** ${why}\n\n${modelBody.trim()}`;
+  const entryMarkdown = `## ${isoDate} - ${title}\n**Stated intent:** ${why}\n\n${modelBody.trim()}`;
   const block = `${anchor}\n${entryMarkdown.trim()}\n`;
 
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
