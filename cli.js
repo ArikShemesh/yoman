@@ -45,7 +45,7 @@ async function processPendingItem(item, cfg, cwd) {
 
   const { from, to } = item.shaRange;
   const commitLines = git.commitOneliners(from, to, cwd);
-  const { diff, truncated } = git.filteredDiff(from, to, cfg.diffCharLimit, cwd);
+  const { diff, truncated } = git.filteredDiff(from, to, cfg.diffCharLimit, cwd, cfg.logFile);
   const isoDate = new Date().toISOString().slice(0, 10);
 
   const llmPrompt = prompt.buildPrompt({

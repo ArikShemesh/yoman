@@ -10,6 +10,7 @@ const EXCLUDED_PATTERNS = [
   'package-lock.json',
   'yarn.lock',
   'pnpm-lock.yaml',
+  '.yoman/**',
 ];
 
 function git(args, cwd) {
@@ -35,8 +36,9 @@ function commitOneliners(fromSha, toSha, cwd = process.cwd()) {
   return out ? out.split('\n') : [];
 }
 
-function filteredDiff(fromSha, toSha, charLimit, cwd = process.cwd()) {
-  const excludeArgs = EXCLUDED_PATTERNS.map((p) => `:(exclude)${p}`);
+function filteredDiff(fromSha, toSha, charLimit, cwd = process.cwd(), logFile) {
+  const patterns = logFile ? [...EXCLUDED_PATTERNS, logFile] : EXCLUDED_PATTERNS;
+  const excludeArgs = patterns.map((p) => `:(exclude)${p}`);
   const raw = git(['diff', fromSha, toSha, '--', '.', ...excludeArgs], cwd);
   if (raw.length <= charLimit) {
     return { diff: raw, truncated: false };
