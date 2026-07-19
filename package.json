@@ -1,0 +1,19 @@
+{
+  "name": "yoman",
+  "version": "0.1.0",
+  "description": "Local-first CLI that generates engineering log entries from git history + human-provided intent, via Gemini API.",
+  "private": true,
+  "main": "cli.js",
+  "bin": {
+    "yoman": "./cli.js"
+  },
+  "scripts": {
+    "start": "node cli.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@inquirer/prompts": "^7.0.0",
+    "dotenv": "^16.4.5"
+  }
+}
