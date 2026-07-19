@@ -117,3 +117,5 @@ Structure:
 ## Deferred (v0.2+ backlog — record in README or TODO.md)
 
 nag post-commit hook (with husky/hooksPath detection), `yoman status`, npm publish + name claim (GitHub repo claim can happen anytime), Ollama/local fallback, log split per quarter + index, feeding previous entries for narrative continuity
+
+TESTING

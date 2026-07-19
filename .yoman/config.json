@@ -1,0 +1,6 @@
+{
+  "model": "gemini-flash-latest",
+  "logFile": "DEVELOPMENT_LOG.md",
+  "minWhyWords": 15,
+  "diffCharLimit": 20000
+}
