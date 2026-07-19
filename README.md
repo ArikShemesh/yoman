@@ -37,13 +37,13 @@ This puts a `yoman` command on your PATH, so every command below is just `yoman`
 Run these from inside the git repo you want to journal (not from the yoman folder itself, unless you're journaling yoman's own history):
 
 ```
-node /path/to/yoman/cli.js init
+yoman init
 ```
 
 Creates `.yoman/config.json` and `.yoman/state.json` in the current repo, and `DEVELOPMENT_LOG.md` if it doesn't exist yet. Safe to re-run - refuses to overwrite and prints the current state instead.
 
 ```
-node /path/to/yoman/cli.js
+yoman
 ```
 
 The main command. Run it after finishing a milestone (one commit or several):
@@ -56,7 +56,7 @@ The main command. Run it after finishing a milestone (one commit or several):
 If the API call fails (bad model name, rate limit, network), your title/why/commit-range is saved to `.yoman/pending.json` - nothing is lost. Fix whatever broke and run:
 
 ```
-node /path/to/yoman/cli.js retry
+yoman retry
 ```
 
 This flushes everything queued in `.yoman/pending.json`.
@@ -75,7 +75,7 @@ This adds a `post-commit` hook that prints one line once you have `nagThreshold`
 
 ## What gets sent to the LLM, and what doesn't
 
-- Sent: commit subjects, a filtered diff, your stated intent, today's real date.
+- Sent: commit subjects, a filtered diff, your stated intent, the entry date (the day the milestone was recorded).
 - Never sent: anything matching `.env`, `.env.*`, `*.pem`, `*.key`, `*credentials*`, `*secret*`, lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`), the `.yoman/` directory, or the log file itself.
 - The prompt explicitly instructs the model that your stated intent is the *only* source of truth for motivation - the diff is evidence of *what* changed, never *why*. If no rationale was stated, the entry says "Rationale not recorded" instead of guessing.
 - The "Stated intent" line in every log entry is your verbatim text, assembled by the code - never something the model is trusted to reproduce or paraphrase.
@@ -98,13 +98,11 @@ Edit freely - e.g. swap `model` if Gemini retires/renames one (this happens; the
 
 `.yoman/state.json` tracks `lastSha` - the last commit journaled. Commit both `.yoman/` and your log file to your repo so state travels with it.
 
-## v0.1 scope
+## Not yet included
 
-Core flow + failure recovery only. Deliberately **not** included yet:
+Deliberately deferred:
 
-- No git hooks / auto-trigger (manual `yoman` run only)
-- No `yoman status` command
-- No npm package / global install
+- No npm registry publish (global command is via `npm link` only)
 - No other LLM providers (Gemini only)
 - No log splitting or cross-entry narrative continuity
 

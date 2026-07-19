@@ -15,13 +15,13 @@ HARD RULES:
 - The diff and commit messages are evidence of WHAT changed only.
 - Never invent motivations, alternatives, or reasoning not stated in the context.
 - If rationale for a change is not stated, write "Rationale not recorded."
-- Today's date is ${date}. Do not infer or invent any other date.
+- The entry date is ${date}. Do not infer or invent any other date.
 
 EXAMPLE OF A GOOD RESPONSE BODY (format reference only, not this task's content):
 ${EXAMPLE_ENTRY}
 
 INPUTS:
-Today's date: ${date}
+Entry date: ${date}
 Title: ${title}
 Stated intent (context only - do not repeat it verbatim, the caller already displays it separately): ${why}
 
