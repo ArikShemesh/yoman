@@ -248,12 +248,34 @@ async function cmdStatus() {
   if (oneliners.length > 5) console.log(`  +${oneliners.length - 5} more`);
 }
 
+// Called from the post-commit hook. Must NEVER break or pollute a commit:
+// prints nothing below threshold, prints nothing on ANY error, always exits 0.
+async function cmdNag() {
+  try {
+    const config = require('./src/config');
+    const state = require('./src/state');
+    const git = require('./src/git');
+
+    const cwd = process.cwd();
+    const cfg = config.loadConfig(cwd);
+    const st = state.loadState(cwd);
+    const head = git.currentHead(cwd);
+    const count = git.commitCount(st.lastSha, head, cwd);
+    if (count >= cfg.nagThreshold) {
+      console.log(`yoman: ${count} commits unjournaled - consider a milestone entry`);
+    }
+  } catch (err) {
+    // silent by contract
+  }
+}
+
 async function main() {
   const [, , sub] = process.argv;
 
   if (sub === 'init') return cmdInit();
   if (sub === 'retry') return cmdRetry();
   if (sub === 'status') return cmdStatus();
+  if (sub === 'nag') return cmdNag();
   if (sub && sub !== 'run') {
     console.error(`yoman: unknown command "${sub}"`);
     process.exitCode = 1;
