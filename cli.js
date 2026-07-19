@@ -218,11 +218,42 @@ async function cmdRetry() {
   if (result.failed > 0) process.exitCode = 1;
 }
 
+async function cmdStatus() {
+  const config = require('./src/config');
+  const state = require('./src/state');
+  const git = require('./src/git');
+  const pending = require('./src/pending');
+
+  const cwd = process.cwd();
+  const cfg = config.loadConfig(cwd);
+  const st = state.loadState(cwd);
+  const head = git.currentHead(cwd);
+  const count = git.commitCount(st.lastSha, head, cwd);
+  const pendingCount = pending.loadPending(cwd).length;
+
+  console.log(`model:              ${cfg.model}`);
+  console.log(`log file:           ${cfg.logFile}`);
+  console.log(`nag threshold:      ${cfg.nagThreshold}`);
+  console.log(`last journaled sha: ${st.lastSha.slice(0, 7)}`);
+  console.log(
+    `pending queue:      ${pendingCount === 0 ? 'none' : `${pendingCount} item(s) - run \`yoman retry\``}`
+  );
+  if (count === 0) {
+    console.log('commits since last entry: none');
+    return;
+  }
+  console.log(`commits since last entry: ${count}`);
+  const oneliners = git.commitOneliners(st.lastSha, head, cwd);
+  for (const line of oneliners.slice(0, 5)) console.log(`  ${line}`);
+  if (oneliners.length > 5) console.log(`  +${oneliners.length - 5} more`);
+}
+
 async function main() {
   const [, , sub] = process.argv;
 
   if (sub === 'init') return cmdInit();
   if (sub === 'retry') return cmdRetry();
+  if (sub === 'status') return cmdStatus();
   if (sub && sub !== 'run') {
     console.error(`yoman: unknown command "${sub}"`);
     process.exitCode = 1;
