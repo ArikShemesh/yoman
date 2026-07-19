@@ -120,6 +120,7 @@ async function cmdRun() {
 
   const cwd = process.cwd();
   const cfg = config.loadConfig(cwd);
+  config.requireApiKey();
 
   // Flush leftovers from failed runs BEFORE computing the new range.
   // Otherwise the new range overlaps the queued one and the same commits
@@ -201,6 +202,7 @@ async function cmdRetry() {
   const pending = require('./src/pending');
   const cwd = process.cwd();
   const cfg = config.loadConfig(cwd);
+  config.requireApiKey();
 
   if (pending.loadPending(cwd).length === 0) {
     console.log('nothing pending.');

@@ -11,6 +11,7 @@ const DEFAULT_CONFIG = {
   logFile: 'DEVELOPMENT_LOG.md',
   minWhyWords: 15,
   diffCharLimit: 20000,
+  nagThreshold: 5,
 };
 
 function configPath(cwd = process.cwd()) {
@@ -25,11 +26,14 @@ function loadConfig(cwd = process.cwd()) {
   if (!isInitialized(cwd)) {
     throw new Error('not initialized in this directory. Run `yoman init` first.');
   }
+  const raw = fs.readFileSync(configPath(cwd), 'utf8');
+  return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+}
+
+function requireApiKey() {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY not set. Add it to the .env file next to cli.js.');
   }
-  const raw = fs.readFileSync(configPath(cwd), 'utf8');
-  return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
 }
 
 function writeConfig(config, cwd = process.cwd()) {
@@ -38,4 +42,4 @@ function writeConfig(config, cwd = process.cwd()) {
   fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
 }
 
-module.exports = { DEFAULT_CONFIG, configPath, isInitialized, loadConfig, writeConfig };
+module.exports = { DEFAULT_CONFIG, configPath, isInitialized, loadConfig, writeConfig, requireApiKey };
