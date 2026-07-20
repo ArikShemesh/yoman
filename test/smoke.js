@@ -251,6 +251,19 @@ test('replaceLatestEntry: only topmost block replaced', () => {
   assert.ok(!content.includes('new why'), 'old topmost content gone');
   assert.ok(content.includes('old why'), 'older entry untouched');
   assert.ok(content.startsWith('# Log\n'), 'header untouched');
+  assert.ok(content.includes('better body\n\n<!-- yoman: 111..222'), 'blank-line separator preserved before next entry');
+});
+
+test('replaceLatestEntry: single-entry log (block at EOF)', () => {
+  const dir = tempDir('yoman-parse-');
+  const only = log.buildEntryBlock({ fromSha: '111', toSha: '222', isoDate: '2026-07-01', title: 'solo', why: 'solo why', modelBody: 'solo body' });
+  fs.writeFileSync(path.join(dir, 'LOG.md'), `# Log\n\n${only}\n`);
+  const amended = log.buildEntryBlock({ fromSha: '111', toSha: '222', isoDate: '2026-07-01', title: 'solo', why: 'better solo why', modelBody: 'better solo body' });
+  log.replaceLatestEntry({ logFile: 'LOG.md', newBlock: amended }, dir);
+  const content = fs.readFileSync(path.join(dir, 'LOG.md'), 'utf8');
+  assert.ok(content.includes('better solo why'));
+  assert.ok(!content.includes('**Stated intent:** solo why\n'), 'old why gone');
+  assert.ok(!content.endsWith('\n\n\n'), 'no newline pileup at EOF');
 });
 
 runCleanups();

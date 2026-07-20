@@ -88,7 +88,8 @@ function replaceLatestEntry({ logFile, newBlock }, cwd = process.cwd()) {
     throw new Error(`no anchored entry found in ${logFile}`);
   }
   const withNewline = newBlock.endsWith('\n') ? newBlock : `${newBlock}\n`;
-  fs.writeFileSync(file, content.slice(0, loc.start) + withNewline + content.slice(loc.end));
+  const sep = loc.end < content.length ? '\n' : '';
+  fs.writeFileSync(file, content.slice(0, loc.start) + withNewline + sep + content.slice(loc.end));
 }
 
 module.exports = { buildEntryBlock, prependEntry, readLatestEntry, replaceLatestEntry };
