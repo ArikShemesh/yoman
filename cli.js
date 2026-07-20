@@ -194,17 +194,8 @@ async function cmdRun() {
     });
   }
 
-  const askWhy = (message) =>
-    input({ message, validate: (v) => v.trim().length > 0 || 'why is required' });
-
-  let why = await askWhy('Why did you make this change? (context, mandatory):');
-  const wordCount = (s) => s.trim().split(/\s+/).filter(Boolean).length;
-  if (wordCount(why) < cfg.minWhyWords) {
-    console.log(
-      `That's pretty thin (aim for ${cfg.minWhyWords}+ words - more context makes a better entry). One more try:`
-    );
-    why = await askWhy('Why did you make this change?:');
-  }
+  const { askWhy } = require('./src/ask');
+  const why = await askWhy(cfg.minWhyWords);
 
   const item = {
     title,
@@ -391,6 +382,7 @@ async function main() {
   if (sub === 'nag') return cmdNag();
   if (sub === 'hook') return cmdHook();
   if (sub === 'reset') return cmdReset();
+  if (sub === 'amend') return require('./src/amend').runAmend();
   if (sub && sub !== 'run') {
     console.error(`yoman: unknown command "${sub}"`);
     process.exitCode = 1;

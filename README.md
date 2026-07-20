@@ -79,6 +79,24 @@ yoman retry
 
 This flushes everything queued in `.yoman/pending.json`.
 
+Before anything is written, yoman shows the generated entry and asks: accept, regenerate (optionally with a steering note like "shorter" or "focus on the refactor"), or abort. Abort keeps your input queued for `yoman retry`. Set `"preview": false` in `.yoman/config.json` to skip the preview and write immediately.
+
+Got a weak entry into the log anyway? Fix the newest one:
+
+```
+yoman amend
+```
+
+Keep or replace the title and the stated intent, regenerate, review, accept - same SHA range, same date, older entries untouched.
+
+Rebased or amended commits after journaling? `yoman` and `yoman status` will refuse with a clear message instead of guessing; run:
+
+```
+yoman reset
+```
+
+to re-anchor the journal state at the current HEAD (confirms first; skipped commits stay unjournaled).
+
 ## Nag hook
 
 Forgetting to journal is the default failure mode. Install a reminder per repo:
@@ -108,7 +126,8 @@ This adds a `post-commit` hook that prints one line once you have `nagThreshold`
   "logFile": "DEVELOPMENT_LOG.md",
   "minWhyWords": 15,
   "diffCharLimit": 20000,
-  "nagThreshold": 5
+  "nagThreshold": 5,
+  "preview": true
 }
 ```
 
@@ -137,4 +156,7 @@ src/
   llm.js               Gemini API call + friendly error mapping
   log.js                prepend entry to DEVELOPMENT_LOG.md with SHA-range anchor
   pending.js            save-before-call queue (.yoman/pending.json)
+  review.js             entry preview loop (accept / regenerate / abort)
+  amend.js              regenerate the latest entry (same range, same date)
+  ask.js                shared why prompt with thin-context re-ask
 ```
