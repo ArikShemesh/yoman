@@ -71,9 +71,8 @@ test('deriveTitles: empty -> empty', () => {
 
 // --- log.prependEntry ---
 
-function entryArgs(overrides) {
+function entryParts(overrides) {
   return {
-    logFile: 'LOG.md',
     fromSha: 'aaaaaaa',
     toSha: 'bbbbbbb',
     isoDate: '2026-07-20',
@@ -87,7 +86,8 @@ function entryArgs(overrides) {
 test('prependEntry: file with header -> entry lands after header', () => {
   const dir = tempDir('yoman-log-');
   fs.writeFileSync(path.join(dir, 'LOG.md'), '# My Log\n\nold text\n');
-  log.prependEntry(entryArgs({}), dir);
+  const block = log.buildEntryBlock(entryParts({}));
+  log.prependEntry({ logFile: 'LOG.md', block }, dir);
   const content = fs.readFileSync(path.join(dir, 'LOG.md'), 'utf8');
   assert.ok(content.startsWith('# My Log\n\n<!-- yoman: aaaaaaa..bbbbbbb | 2026-07-20 -->'), 'header kept on top');
   assert.ok(content.includes('old text'), 'old content preserved');
@@ -96,7 +96,8 @@ test('prependEntry: file with header -> entry lands after header', () => {
 test('prependEntry: no header -> entry lands on top', () => {
   const dir = tempDir('yoman-log-');
   fs.writeFileSync(path.join(dir, 'LOG.md'), 'plain text\n');
-  log.prependEntry(entryArgs({}), dir);
+  const block = log.buildEntryBlock(entryParts({}));
+  log.prependEntry({ logFile: 'LOG.md', block }, dir);
   const content = fs.readFileSync(path.join(dir, 'LOG.md'), 'utf8');
   assert.ok(content.startsWith('<!-- yoman: '), 'entry first');
   assert.ok(content.includes('plain text'), 'old content preserved');
@@ -104,19 +105,22 @@ test('prependEntry: no header -> entry lands on top', () => {
 
 test('prependEntry: missing file -> created', () => {
   const dir = tempDir('yoman-log-');
-  log.prependEntry(entryArgs({}), dir);
+  const block = log.buildEntryBlock(entryParts({}));
+  log.prependEntry({ logFile: 'LOG.md', block }, dir);
   assert.ok(fs.existsSync(path.join(dir, 'LOG.md')));
 });
 
 test('prependEntry: nested missing dirs -> created', () => {
   const dir = tempDir('yoman-log-');
-  log.prependEntry(entryArgs({ logFile: 'deep/nested/LOG.md' }), dir);
+  const block = log.buildEntryBlock(entryParts({}));
+  log.prependEntry({ logFile: 'deep/nested/LOG.md', block }, dir);
   assert.ok(fs.existsSync(path.join(dir, 'deep', 'nested', 'LOG.md')));
 });
 
 test('prependEntry: heading uses plain dash and verbatim why', () => {
   const dir = tempDir('yoman-log-');
-  log.prependEntry(entryArgs({ title: 'my title', why: 'my exact why' }), dir);
+  const block = log.buildEntryBlock(entryParts({ title: 'my title', why: 'my exact why' }));
+  log.prependEntry({ logFile: 'LOG.md', block }, dir);
   const content = fs.readFileSync(path.join(dir, 'LOG.md'), 'utf8');
   assert.ok(content.includes('## 2026-07-20 - my title'), 'plain-dash heading');
   assert.ok(content.includes('**Stated intent:** my exact why'), 'verbatim why');
@@ -188,6 +192,65 @@ test('git: isAncestor and filteredDiff exclusions', () => {
   assert.ok(diff.includes('more'), 'normal code included');
 
   assert.strictEqual(git.commitCount(first, head, repo.dir), 3);
+});
+
+// --- log: block builder + latest-entry parsing (v0.3) ---
+
+test('buildEntryBlock: assembles anchor, heading, intent, body', () => {
+  const block = log.buildEntryBlock({
+    fromSha: 'aaa', toSha: 'bbb', isoDate: '2026-07-20',
+    title: 'my title', why: 'my why', modelBody: '**Summary:** s\n',
+  });
+  const lines = block.split('\n');
+  assert.strictEqual(lines[0], '<!-- yoman: aaa..bbb | 2026-07-20 -->');
+  assert.strictEqual(lines[1], '## 2026-07-20 - my title');
+  assert.strictEqual(lines[2], '**Stated intent:** my why');
+  assert.strictEqual(lines[3], '');
+  assert.strictEqual(lines[4], '**Summary:** s');
+});
+
+test('readLatestEntry: parses topmost entry of a multi-entry log', () => {
+  const dir = tempDir('yoman-parse-');
+  const older = log.buildEntryBlock({ fromSha: '111', toSha: '222', isoDate: '2026-07-01', title: 'old', why: 'old why', modelBody: 'old body' });
+  fs.writeFileSync(path.join(dir, 'LOG.md'), `# Log\n\n${older}\n`);
+  log.prependEntry({ logFile: 'LOG.md', block: log.buildEntryBlock({ fromSha: '333', toSha: '444', isoDate: '2026-07-20', title: 'new', why: 'new why', modelBody: '**Summary:** newest' }) }, dir);
+  const latest = log.readLatestEntry('LOG.md', dir);
+  assert.strictEqual(latest.fromSha, '333');
+  assert.strictEqual(latest.toSha, '444');
+  assert.strictEqual(latest.isoDate, '2026-07-20');
+  assert.strictEqual(latest.title, 'new');
+  assert.strictEqual(latest.why, 'new why');
+  assert.ok(latest.body.includes('**Summary:** newest'));
+});
+
+test('readLatestEntry: legacy em-dash heading parses too', () => {
+  const dir = tempDir('yoman-parse-');
+  const legacy = '<!-- yoman: aaa..bbb | 2026-07-19 -->\n## 2026-07-19 — legacy title\n**Stated intent:** legacy why\n\nbody text\n';
+  fs.writeFileSync(path.join(dir, 'LOG.md'), `# Log\n\n${legacy}\n`);
+  const latest = log.readLatestEntry('LOG.md', dir);
+  assert.strictEqual(latest.title, 'legacy title');
+  assert.strictEqual(latest.why, 'legacy why');
+});
+
+test('readLatestEntry: empty/absent log -> null', () => {
+  const dir = tempDir('yoman-parse-');
+  assert.strictEqual(log.readLatestEntry('LOG.md', dir), null);
+  fs.writeFileSync(path.join(dir, 'LOG.md'), '# Log\n\nno anchors here\n');
+  assert.strictEqual(log.readLatestEntry('LOG.md', dir), null);
+});
+
+test('replaceLatestEntry: only topmost block replaced', () => {
+  const dir = tempDir('yoman-parse-');
+  const older = log.buildEntryBlock({ fromSha: '111', toSha: '222', isoDate: '2026-07-01', title: 'old', why: 'old why', modelBody: 'old body' });
+  const newer = log.buildEntryBlock({ fromSha: '333', toSha: '444', isoDate: '2026-07-20', title: 'new', why: 'new why', modelBody: 'new body' });
+  fs.writeFileSync(path.join(dir, 'LOG.md'), `# Log\n\n${newer}\n${older}\n`);
+  const amended = log.buildEntryBlock({ fromSha: '333', toSha: '444', isoDate: '2026-07-20', title: 'new', why: 'better why', modelBody: 'better body' });
+  log.replaceLatestEntry({ logFile: 'LOG.md', newBlock: amended }, dir);
+  const content = fs.readFileSync(path.join(dir, 'LOG.md'), 'utf8');
+  assert.ok(content.includes('better why'), 'amended content in');
+  assert.ok(!content.includes('new why'), 'old topmost content gone');
+  assert.ok(content.includes('old why'), 'older entry untouched');
+  assert.ok(content.startsWith('# Log\n'), 'header untouched');
 });
 
 runCleanups();

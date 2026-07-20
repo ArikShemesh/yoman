@@ -61,18 +61,15 @@ async function processPendingItem(item, cfg, cwd) {
 
   const modelBody = await llm.generateEntry({ model: cfg.model, prompt: llmPrompt });
 
-  log.prependEntry(
-    {
-      logFile: cfg.logFile,
-      fromSha: from,
-      toSha: to,
-      isoDate,
-      title: item.title,
-      why: item.why,
-      modelBody,
-    },
-    cwd
-  );
+  const block = log.buildEntryBlock({
+    fromSha: from,
+    toSha: to,
+    isoDate,
+    title: item.title,
+    why: item.why,
+    modelBody,
+  });
+  log.prependEntry({ logFile: cfg.logFile, block }, cwd);
 
   state.writeState({ lastSha: to }, cwd);
 }
