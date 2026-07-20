@@ -32,6 +32,16 @@ npm link
 
 This puts a `yoman` command on your PATH, so every command below is just `yoman`, `yoman init`, `yoman status`, etc.
 
+## Updating
+
+```
+cd /path/to/yoman
+git pull
+npm install   # only if dependencies changed
+```
+
+Nothing else: `npm link` is a symlink to the clone, so pulled code is live everywhere immediately. New config defaults reach existing repos automatically - a `.yoman/config.json` without a newly added key just gets that key's default; add the key to the file only to override it. Installed hooks keep working untouched (they only call `yoman nag`; all logic lives in the clone).
+
 ## Usage
 
 Run these from inside the git repo you want to journal (not from the yoman folder itself, unless you're journaling yoman's own history):
