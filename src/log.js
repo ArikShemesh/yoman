@@ -22,6 +22,7 @@ function prependEntry(
     updated = `${block}\n${existing}`;
   }
 
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, updated);
 }
 
