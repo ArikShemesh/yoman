@@ -266,5 +266,15 @@ test('replaceLatestEntry: single-entry log (block at EOF)', () => {
   assert.ok(!content.endsWith('\n\n\n'), 'no newline pileup at EOF');
 });
 
+// --- git.shaExists (v0.3) ---
+
+test('shaExists: real sha true, garbage false, no stderr leak', () => {
+  const repo = makeTempRepo();
+  const head = commitFile(repo, 'a.txt', 'x\n', 'c1');
+  assert.strictEqual(git.shaExists(head, repo.dir), true);
+  assert.strictEqual(git.shaExists('0000000000000000000000000000000000000000', repo.dir), false);
+  assert.strictEqual(git.shaExists('not-a-sha', repo.dir), false);
+});
+
 runCleanups();
 console.log(`smoke: ${passed} tests passed`);

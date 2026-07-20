@@ -32,6 +32,18 @@ async function cmdInit() {
   console.log(`  log:    ${logFile}`);
 }
 
+// Rebase/amend can leave state.lastSha pointing at a commit that no longer
+// exists on this branch; every range computation would then crash or lie.
+function checkHistoryGuard(st, cwd) {
+  const git = require('./src/git');
+  if (git.shaExists(st.lastSha, cwd) && git.isAncestor(st.lastSha, git.currentHead(cwd), cwd)) {
+    return;
+  }
+  throw new Error(
+    'journal state points at a commit not in this branch\'s history (rebase or amend?). Run `yoman reset` to re-anchor at the current HEAD.'
+  );
+}
+
 // Shared by run (fresh milestone) and retry/auto-flush (queued milestone):
 // builds the filtered diff, calls the LLM, prepends the log entry, and
 // advances state.lastSha to the item's range end (plan step 9 applies to
@@ -154,6 +166,7 @@ async function cmdRun() {
   }
 
   const st = state.loadState(cwd);
+  checkHistoryGuard(st, cwd);
   const head = git.currentHead(cwd);
 
   const count = git.commitCount(st.lastSha, head, cwd);
@@ -244,6 +257,7 @@ async function cmdStatus() {
   const cwd = process.cwd();
   const cfg = config.loadConfig(cwd);
   const st = state.loadState(cwd);
+  checkHistoryGuard(st, cwd);
   const head = git.currentHead(cwd);
   const count = git.commitCount(st.lastSha, head, cwd);
   const pendingCount = pending.loadPending(cwd).length;
@@ -284,6 +298,38 @@ async function cmdNag() {
   } catch (err) {
     // silent by contract
   }
+}
+
+async function cmdReset() {
+  const { confirm } = require('@inquirer/prompts');
+  const config = require('./src/config');
+  const state = require('./src/state');
+  const git = require('./src/git');
+
+  const cwd = process.cwd();
+  config.loadConfig(cwd);
+  const st = state.loadState(cwd);
+  const head = git.currentHead(cwd);
+
+  if (st.lastSha === head) {
+    console.log('journal state already at HEAD - nothing to reset.');
+    return;
+  }
+
+  const oldDesc = git.shaExists(st.lastSha, cwd)
+    ? st.lastSha.slice(0, 7)
+    : `${st.lastSha.slice(0, 7)} (no longer exists)`;
+  console.log(`re-anchor journal state: ${oldDesc} -> ${head.slice(0, 7)}`);
+  const ok = await confirm({
+    message: 'Commits between these points will never be journaled automatically. Continue?',
+    default: false,
+  });
+  if (!ok) {
+    console.log('no changes.');
+    return;
+  }
+  state.writeState({ lastSha: head }, cwd);
+  console.log(`journal state re-anchored at ${head.slice(0, 7)}.`);
 }
 
 async function cmdHook() {
@@ -344,6 +390,7 @@ async function main() {
   if (sub === 'status') return cmdStatus();
   if (sub === 'nag') return cmdNag();
   if (sub === 'hook') return cmdHook();
+  if (sub === 'reset') return cmdReset();
   if (sub && sub !== 'run') {
     console.error(`yoman: unknown command "${sub}"`);
     process.exitCode = 1;

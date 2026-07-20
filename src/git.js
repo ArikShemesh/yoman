@@ -14,11 +14,26 @@ const EXCLUDED_PATTERNS = [
 ];
 
 function git(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1024 * 1024 * 50 });
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 1024 * 1024 * 50,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 function currentHead(cwd = process.cwd()) {
   return git(['rev-parse', 'HEAD'], cwd).trim();
+}
+
+// true if sha resolves to a commit in this repo
+function shaExists(sha, cwd = process.cwd()) {
+  try {
+    git(['cat-file', '-e', `${sha}^{commit}`], cwd);
+    return true;
+  } catch (err) {
+    return false;
+  }
 }
 
 // true if maybeAncestor is an ancestor of sha (or the same commit)
@@ -65,6 +80,7 @@ function filteredDiff(fromSha, toSha, charLimit, cwd = process.cwd(), logFile) {
 module.exports = {
   currentHead,
   isAncestor,
+  shaExists,
   commitCount,
   commitSubjects,
   commitOneliners,
