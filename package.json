@@ -17,7 +17,8 @@
     "url": "git+https://github.com/ArikShemesh/yoman.git"
   },
   "scripts": {
-    "start": "node cli.js"
+    "start": "node cli.js",
+    "test": "node test/smoke.js"
   },
   "license": "MIT",
   "dependencies": {
