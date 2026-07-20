@@ -146,7 +146,7 @@ Deliberately deferred:
 ## Project layout
 
 ```
-cli.js              entry point, command dispatch (init / run / retry / status / hook)
+cli.js              entry point, command dispatch (init / run / retry / status / hook / amend / reset)
 src/
   config.js          .yoman/config.json load/validate + .env key
   state.js            .yoman/state.json (lastSha) read/write

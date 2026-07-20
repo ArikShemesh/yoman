@@ -152,6 +152,7 @@ test('config: missing keys get defaults via merge', () => {
   assert.strictEqual(cfg.model, 'custom-model');
   assert.strictEqual(cfg.nagThreshold, 5, 'missing key filled from defaults');
   assert.strictEqual(cfg.diffCharLimit, 20000);
+  assert.strictEqual(cfg.preview, true, 'missing preview key filled from defaults');
 });
 
 test('config: requireApiKey throws without key, passes with', () => {
@@ -268,7 +269,7 @@ test('replaceLatestEntry: single-entry log (block at EOF)', () => {
 
 // --- git.shaExists (v0.3) ---
 
-test('shaExists: real sha true, garbage false, no stderr leak', () => {
+test('shaExists: real sha true, garbage false', () => {
   const repo = makeTempRepo();
   const head = commitFile(repo, 'a.txt', 'x\n', 'c1');
   assert.strictEqual(git.shaExists(head, repo.dir), true);
