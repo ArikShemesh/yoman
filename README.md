@@ -8,6 +8,14 @@ Every existing "AI changelog" tool infers narrative from the diff alone - which 
 
 ## Install
 
+From npm:
+
+```
+npm install -g @arik_shemesh/yoman
+```
+
+Or from source:
+
 ```
 git clone https://github.com/ArikShemesh/yoman.git
 cd yoman

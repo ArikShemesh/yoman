@@ -1,10 +1,10 @@
 {
-  "name": "yoman",
+  "name": "@arik_shemesh/yoman",
   "version": "0.2.0",
   "description": "Local-first CLI that generates engineering log entries from git history + human-provided intent, via Gemini API.",
   "main": "cli.js",
   "bin": {
-    "yoman": "./cli.js"
+    "yoman": "cli.js"
   },
   "files": [
     "cli.js",
