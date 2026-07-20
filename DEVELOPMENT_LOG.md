@@ -1,5 +1,18 @@
 # Development Log
 
+<!-- yoman: ffb3f4c93f1c0c16fd1b847b3dfa706b22002e95..c3850c80112f7c556ebfe88ed3495e5ad26cfe73 | 2026-07-20 -->
+## 2026-07-20 - 4 changes: chore: publish as @arik_shemesh/yoman
+**Stated intent:** Decided the project was ready to claim its name before someone else took it. GitHub push went clean, but npm rejected "yoman" as too similar to an existing "yo-man" package - a risk the original plan never caught since the name showed as unregistered. Went with the scoped @arik_shemesh/yoman instead of renaming: the installed command stays yoman, and the unscoped name can still be claimed later if npm ever frees it. MIT license chosen as the no-friction default for a solo tool meant to be tried by strangers.
+
+**Summary:** Prepared the project for its public release and successfully published it to npm as a scoped package, `@arik_shemesh/yoman`, at version 0.2.0. This release adds an MIT license, removes the private flag from the package manifest, updates the README with installation and updating guides, and configures the package for npm distribution.
+
+**Key technical decisions:**
+*   **Scoped Package Name (`@arik_shemesh/yoman`):** Although the name "yoman" appeared to be unregistered, npm rejected the publication attempt because it was too similar to an existing package named "yo-man". Selecting a scoped package name bypassed this naming conflict without requiring a rename of the CLI command itself (which remains `yoman`), and preserves the option to claim the unscoped name in the future if npm frees it.
+*   **MIT License:** Chosen as a friction-free default licensing option suitable for a solo project intended to be easily adopted and tested by strangers.
+*   **Package Configuration Changes (defining the `files` array, `repository` details, and tweaking the `bin` path):** Rationale not recorded.
+
+**Impact:** The tool is now publicly available for global installation via npm using `npm install -g @arik_shemesh/yoman`. It is officially open-sourced under the MIT license, and users tracking the repository directly have clear, documented instructions for updating their local installations.
+
 <!-- yoman: da4db5713d8b6bca39ca6f8b4e6c36806dcebdf6..ffb3f4c93f1c0c16fd1b847b3dfa706b22002e95 | 2026-07-20 -->
 ## 2026-07-20 - docs: v0.2 design spec + implementation plan
 **Stated intent:** First real test of the subagent-driven workflow: five planned tasks, each implemented and reviewed by a fresh agent, then a whole-branch review that caught cross-task drift the per-task reviews structurally couldn't - like the prompt claiming "today's date" after the retry-date fix made that false. v0.2 goal was daily-driver friction removal: nag hook so journaling stops depending on memory, status for orientation, correct dates on retried entries, and a global yoman command via npm link.
