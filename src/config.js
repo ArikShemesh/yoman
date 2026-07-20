@@ -12,6 +12,7 @@ const DEFAULT_CONFIG = {
   minWhyWords: 15,
   diffCharLimit: 20000,
   nagThreshold: 5,
+  preview: true,
 };
 
 function configPath(cwd = process.cwd()) {

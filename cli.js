@@ -50,28 +50,39 @@ async function processPendingItem(item, cfg, cwd) {
   // queued item finally flushed (may differ after a failed run + later retry).
   const isoDate = item.timestamp.slice(0, 10);
 
-  const llmPrompt = prompt.buildPrompt({
-    date: isoDate,
-    title: item.title,
-    why: item.why,
-    commitLines,
-    diff,
-    truncated,
-  });
+  const generateBlock = async (steeringNote) => {
+    const llmPrompt = prompt.buildPrompt({
+      date: isoDate,
+      title: item.title,
+      why: item.why,
+      commitLines,
+      diff,
+      truncated,
+      steeringNote,
+    });
+    const modelBody = await llm.generateEntry({ model: cfg.model, prompt: llmPrompt });
+    return log.buildEntryBlock({
+      fromSha: from,
+      toSha: to,
+      isoDate,
+      title: item.title,
+      why: item.why,
+      modelBody,
+    });
+  };
 
-  const modelBody = await llm.generateEntry({ model: cfg.model, prompt: llmPrompt });
+  let block = await generateBlock(null);
 
-  const block = log.buildEntryBlock({
-    fromSha: from,
-    toSha: to,
-    isoDate,
-    title: item.title,
-    why: item.why,
-    modelBody,
-  });
+  if (cfg.preview) {
+    const review = require('./src/review');
+    const result = await review.reviewLoop({ entryBlock: block, regenerate: generateBlock });
+    if (result.action === 'abort') return { aborted: true };
+    block = result.entryBlock;
+  }
+
   log.prependEntry({ logFile: cfg.logFile, block }, cwd);
-
   state.writeState({ lastSha: to }, cwd);
+  return { aborted: false };
 }
 
 // Flush the pending queue: journal each queued item, dropping items whose
@@ -85,7 +96,7 @@ async function flushPending(cfg, cwd) {
   const state = require('./src/state');
 
   const items = pending.loadPending(cwd);
-  const result = { total: items.length, recovered: 0, dropped: 0, failed: 0 };
+  const result = { total: items.length, recovered: 0, dropped: 0, aborted: 0, failed: 0 };
 
   for (const item of items) {
     const st = state.loadState(cwd);
@@ -96,7 +107,12 @@ async function flushPending(cfg, cwd) {
       continue;
     }
     try {
-      await processPendingItem(item, cfg, cwd);
+      const { aborted } = await processPendingItem(item, cfg, cwd);
+      if (aborted) {
+        result.aborted++;
+        console.log(`kept in pending (aborted at preview): ${item.title}`);
+        continue;
+      }
       pending.removePending(item.timestamp, cwd);
       result.recovered++;
       console.log(`recovered: ${item.title}`);
@@ -127,11 +143,11 @@ async function cmdRun() {
   if (pending.loadPending(cwd).length > 0) {
     console.log('pending entries from a failed run found - recovering them first...');
     const flush = await flushPending(cfg, cwd);
-    if (flush.failed > 0) {
+    if (flush.failed > 0 || flush.aborted > 0) {
       console.error(
-        'yoman: pending entries are still failing - a new run now would journal the same commits twice.'
+        'yoman: pending entries remain - a new run now would journal the same commits twice.'
       );
-      console.error('fix the problem above (model name / quota / network), then run `yoman retry`.');
+      console.error('fix the problem (or accept the previews), then run `yoman retry`.');
       process.exitCode = 1;
       return;
     }
@@ -186,7 +202,11 @@ async function cmdRun() {
   pending.addPending(item, cwd);
 
   try {
-    await processPendingItem(item, cfg, cwd);
+    const { aborted } = await processPendingItem(item, cfg, cwd);
+    if (aborted) {
+      console.log('kept in pending - run `yoman retry` when ready.');
+      return;
+    }
     pending.removePending(item.timestamp, cwd);
     console.log(`entry added to ${cfg.logFile}.`);
   } catch (err) {
@@ -210,7 +230,7 @@ async function cmdRetry() {
 
   const result = await flushPending(cfg, cwd);
   console.log(
-    `${result.recovered}/${result.total} recovered, ${result.dropped} dropped as stale, ${result.failed} still pending.`
+    `${result.recovered}/${result.total} recovered, ${result.dropped} dropped as stale, ${result.aborted} aborted, ${result.failed} still pending.`
   );
   if (result.failed > 0) process.exitCode = 1;
 }
