@@ -1,5 +1,19 @@
 # Development Log
 
+<!-- yoman: c3850c80112f7c556ebfe88ed3495e5ad26cfe73..0691f12fecf9370cc91de7570fb3c292eee75c7c | 2026-07-20 -->
+## 2026-07-20 - fix: v0.3 final-review polish - README command list, Ctrl+C abort, test coverage
+**Stated intent:** Built the "trust pack": nothing writes to the log unseen anymore. Added a preview step with regenerate-and-steer or abort before any entry lands, yoman amend to fix the latest entry after the fact, a guard against rebased/amended history with yoman reset to recover, and the project's first regression test suite. Caught and fixed a real bug along the way where amending an entry silently ate the blank line separating it from the next one - the kind of thing a test suite exists to catch before it becomes permanent.
+
+**Summary:** Implemented the "trust pack" to ensure no log entries are written without user review. This includes an interactive preview loop where users can accept, abort, or regenerate entries with custom steering instructions. Additionally, introduced the `yoman amend` command to revise the latest log entry, a history-rewrite safety guard to detect rebased or amended histories, and the `yoman reset` command to recover and re-anchor state at the current HEAD. Also added the project's first regression test suite, which caught and fixed a bug where amending an entry silently ate the blank line separating it from the subsequent entry.
+
+**Key technical decisions:**
+* **Preview and Steer Loop:** Integrated a preview step in the write flow (via `src/review.js`) that blocks the write, displays the generated entry, and prompts for action. Aborts safely return the item to the `.yoman/pending.json` queue.
+* **History-Rewrite Guard:** Added an ancestor validation check in `cli.js` comparing `lastSha` to the current HEAD. If the ancestral chain is broken (due to rebase or amend), execution halts, prompting the user to resolve the state with the new `yoman reset` command.
+* **Regression Testing:** Added a smoke testing script to act as a deterministic gate for formatting logic, ensuring formatting bugs are caught before becoming permanent.
+* **Extraction of `src/ask.js` and entry parsing helpers:** Rationale not recorded.
+
+**Impact:** Users now have full visibility and editing control over generated entries before they land in the development log. History-rewriting operations no longer silently break range tracking, and formatting regressions are caught automatically by the new test suite.
+
 <!-- yoman: ffb3f4c93f1c0c16fd1b847b3dfa706b22002e95..c3850c80112f7c556ebfe88ed3495e5ad26cfe73 | 2026-07-20 -->
 ## 2026-07-20 - 4 changes: chore: publish as @arik_shemesh/yoman
 **Stated intent:** Decided the project was ready to claim its name before someone else took it. GitHub push went clean, but npm rejected "yoman" as too similar to an existing "yo-man" package - a risk the original plan never caught since the name showed as unregistered. Went with the scoped @arik_shemesh/yoman instead of renaming: the installed command stays yoman, and the unscoped name can still be claimed later if npm ever frees it. MIT license chosen as the no-friction default for a solo tool meant to be tried by strangers.
