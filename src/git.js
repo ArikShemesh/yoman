@@ -1,4 +1,5 @@
 const { execFileSync } = require('child_process');
+const path = require('path');
 
 const EXCLUDED_PATTERNS = [
   '.env',
@@ -61,8 +62,20 @@ function commitOneliners(fromSha, toSha, cwd = process.cwd()) {
   return out ? out.split('\n') : [];
 }
 
+// git's pathspec exclude requires a path inside the repo tree. logFile can
+// be configured as an absolute path outside the repo (e.g. an Obsidian
+// vault) - resolve it and only add the exclude when it actually lands
+// inside cwd; a path outside the repo can never appear in the diff anyway.
+function logFileExcludePattern(logFile, cwd) {
+  if (!logFile) return null;
+  const rel = path.isAbsolute(logFile) ? path.relative(cwd, logFile) : logFile;
+  if (path.isAbsolute(rel) || rel.startsWith('..')) return null;
+  return rel;
+}
+
 function filteredDiff(fromSha, toSha, charLimit, cwd = process.cwd(), logFile) {
-  const patterns = logFile ? [...EXCLUDED_PATTERNS, logFile] : EXCLUDED_PATTERNS;
+  const logExclude = logFileExcludePattern(logFile, cwd);
+  const patterns = logExclude ? [...EXCLUDED_PATTERNS, logExclude] : EXCLUDED_PATTERNS;
   const excludeArgs = patterns.map((p) => `:(exclude)${p}`);
   const raw = git(['diff', fromSha, toSha, '--', '.', ...excludeArgs], cwd);
   if (raw.length <= charLimit) {
